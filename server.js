@@ -28,8 +28,11 @@ export function createApp(secret) {
     if (typeof secret !== "string" || Buffer.byteLength(secret) < 32) {
         throw new Error("Set JWT_SECRET to at least 32 bytes.");
     }
+
     const app = express();
+
     app.locals.jwtSecret = secret;
+
     app.use(cors());
     app.use(express.json());
 
@@ -58,28 +61,49 @@ export function createApp(secret) {
 
     app.use((_req, res) => send(res, "Route not found.", 404));
     app.use(apiError);
+
     return app;
 }
 
 export async function connectDB(uri) {
-    await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
-    const topology = await mongoose.connection.db.admin().command({ hello: 1 });
+    await mongoose.connect(uri, {
+        serverSelectionTimeoutMS: 5000
+    });
+
+    const topology = await mongoose.connection.db.admin().command({
+        hello: 1
+    });
+
     if (!topology.setName && topology.msg !== "isdbgrid") {
         await mongoose.disconnect();
-        throw new Error("MongoDB must run as a replica set for booking and checkout transactions.");
+
+        throw new Error(
+            "MongoDB must run as a replica set for booking and checkout transactions."
+        );
     }
-    await Promise.all([...Object.values(models), AuthSession].map(Model => Model.init()));
+
+    await Promise.all(
+        [...Object.values(models), AuthSession].map(Model => Model.init())
+    );
 }
 
-if (import.meta.main) {
-    try {
-        const app = createApp(process.env.JWT_SECRET);
-        await connectDB(process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017/hms?replicaSet=rs0");
-        const port = Number(process.env.PORT ?? 3000);
-        app.listen(port, "127.0.0.1", () => console.log("Server running on http://127.0.0.1:" + port));
-    } catch (error) {
-        console.error(error.message);
-        await mongoose.disconnect();
-        process.exitCode = 1;
-    }
+// Initialize Express application
+const app = createApp(process.env.JWT_SECRET);
+
+// Connect to MongoDB
+await connectDB(
+    process.env.MONGODB_URI ??
+    "mongodb://127.0.0.1:27017/hms?replicaSet=rs0"
+);
+
+// Start HTTP server for local development
+if (import.meta.main && !process.env.VERCEL) {
+    const port = Number(process.env.PORT ?? 3000);
+
+    app.listen(port, "0.0.0.0", () => {
+        console.log(`Server running on http://localhost:${port}`);
+    });
 }
+
+// Export application for Vercel
+export default app;
