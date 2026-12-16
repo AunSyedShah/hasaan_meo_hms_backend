@@ -9,7 +9,8 @@
     "typescript": "^7"
   },
   "scripts": {
-    "dev": "bun --watch run server.js"
+    "dev": "bun --watch run server.js",
+    "start":"bun run server.js"
   },
   "dependencies": {
     "@ai-sdk/deepseek": "3.0.96",
